@@ -1,0 +1,15 @@
+version: '3.9'
+services:
+  db:
+    image: mysql:8
+    container_name: atm-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: atm
+    ports:
+      - "3306:3306"
+    volumes:
+      - atm-mysql-data:/var/lib/mysql
+
+volumes:
+  atm-mysql-data:
