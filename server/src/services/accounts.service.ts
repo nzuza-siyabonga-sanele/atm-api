@@ -26,3 +26,37 @@ export async function register(name: string, email: string, pin: string) {
     balance: '0.00',
   };
 }
+function fmt(cents: number): string {
+	return (cents / 100).toFixed(2);
+}
+async function authorize(
+	account: string, pin: string | undefined
+): Promise<repo.CustomerRow> {
+	const c = await repo.findByAccount(account);
+	if (!c) throw new ApiError('ACCOUNT_NOT_FOUND', 'Account not found');
+// locked check BEFORE pin check — brief requires this order
+  if (c.locked) throw new ApiError('ACCOUNT_LOCKED', 'Account is locked');
+
+  const ok = typeof pin === 'string' && (await bcrypt.compare(pin, c.pin_hash));
+  if (!ok) {
+    const next = c.failed_pin_attempts + 1;
+    if (next >= 3) {
+      await repo.updateSecurity(c.id, next, true);
+      throw new ApiError('ACCOUNT_LOCKED', 'Account locked after 3 wrong PINs');
+    }
+    await repo.updateSecurity(c.id, next, false);
+    throw new ApiError('INVALID_PIN', 'Invalid PIN');
+  }
+
+  if (c.failed_pin_attempts !== 0)
+    await repo.updateSecurity(c.id, 0, false);
+
+  return c;
+}
+export async function getBalance(account: string, pin?: string) {
+  const c = await authorize(account, pin);
+  return {
+    account_number: c.account_number,
+    balance: fmt(Number(c.balance_cents)),
+  };
+}
