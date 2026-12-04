@@ -9,4 +9,5 @@ export const pool = mysql.createPool({
   connectionLimit: 10,
   supportBigNumbers: true,
   bigNumberStrings: true,
+  allowPublicKeyRetrieval: true,   // ← add this line
 });
