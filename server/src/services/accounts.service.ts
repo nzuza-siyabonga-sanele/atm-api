@@ -74,13 +74,13 @@ export async function withdraw(
 ) {
   const c = await authorize(account, pin);
 
-  // brief: withdrawal must be a multiple of R10
-  if (cents % 1000 !== 0)
-    throw new ApiError('VALIDATION_ERROR', 'Withdrawal must be a multiple of R10');
-
-  // brief: can't exceed balance
+  // insufficient funds first
   if (cents > Number(c.balance_cents))
     throw new ApiError('INSUFFICIENT_FUNDS', 'Insufficient funds');
+
+  // then R10 multiple
+  if (cents % 1000 !== 0)
+    throw new ApiError('VALIDATION_ERROR', 'Withdrawal must be a multiple of R10');
 
   const newBalance = Number(c.balance_cents) - cents;
   await repo.updateBalance(c.id, newBalance);
