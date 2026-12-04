@@ -43,3 +43,9 @@ export async function updateSecurity(
     [failed, locked, id]
   );
 }
+export async function updateBalance(id: number, cents: number): Promise<void> {
+  await pool.query(
+    'UPDATE customers SET balance_cents = ? WHERE id = ?',
+    [cents, id]
+  );
+}
