@@ -35,3 +35,11 @@ export async function createCustomer(
   );
   return (r as any).insertId;
 }
+export async function updateSecurity(
+  id: number, failed: number, locked: boolean
+): Promise<void> {
+  await pool.query(
+    'UPDATE customers SET failed_pin_attempts = ?, locked = ? WHERE id = ?',
+    [failed, locked, id]
+  );
+}
