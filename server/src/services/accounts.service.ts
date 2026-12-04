@@ -60,3 +60,29 @@ export async function getBalance(account: string, pin?: string) {
     balance: fmt(Number(c.balance_cents)),
   };
 }
+export async function deposit(
+  account: string, pin: string | undefined, cents: number
+) {
+  const c = await authorize(account, pin);
+  const newBalance = Number(c.balance_cents) + cents;
+  await repo.updateBalance(c.id, newBalance);
+  return { account_number: c.account_number, balance: fmt(newBalance) };
+}
+
+export async function withdraw(
+  account: string, pin: string | undefined, cents: number
+) {
+  const c = await authorize(account, pin);
+
+  // brief: withdrawal must be a multiple of R10
+  if (cents % 1000 !== 0)
+    throw new ApiError('VALIDATION_ERROR', 'Withdrawal must be a multiple of R10');
+
+  // brief: can't exceed balance
+  if (cents > Number(c.balance_cents))
+    throw new ApiError('INSUFFICIENT_FUNDS', 'Insufficient funds');
+
+  const newBalance = Number(c.balance_cents) - cents;
+  await repo.updateBalance(c.id, newBalance);
+  return { account_number: c.account_number, balance: fmt(newBalance) };
+}
