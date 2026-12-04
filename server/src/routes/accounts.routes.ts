@@ -11,3 +11,9 @@ accountsRouter.post('/customers', async (req, res, next) => {
     res.status(201).json(out);
   } catch (e) { next(e); }
 });
+accountsRouter.get('/accounts/:acct/balance', async (req, res, next) => {
+  try {
+    const pin = req.header('X-PIN');
+    res.json(await svc.getBalance(req.params.acct, pin));
+  } catch (e) { next(e); }
+});
