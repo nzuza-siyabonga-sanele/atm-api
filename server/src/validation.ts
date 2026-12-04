@@ -17,3 +17,20 @@ export function validateRegister(body: any) {
 
   return { name: name.trim(), email: email.toLowerCase(), pin };
 }
+export function validateAmountCents(body: any): number {
+  if (!body || typeof body !== 'object')
+    throw new ApiError('VALIDATION_ERROR', 'Body must be a JSON object');
+
+  const { amount } = body;
+
+  if (typeof amount !== 'number' || !Number.isFinite(amount))
+    throw new ApiError('VALIDATION_ERROR', 'amount must be a number');
+  if (amount <= 0)
+    throw new ApiError('VALIDATION_ERROR', 'amount must be greater than 0');
+
+  const cents = Math.round(amount * 100);
+  if (Math.abs(amount * 100 - cents) > 1e-9)
+    throw new ApiError('VALIDATION_ERROR', 'amount must have at most 2 decimals');
+
+  return cents;
+}
