@@ -1,6 +1,7 @@
 import { pool } from '../db';
+import type { RowDataPacket } from 'mysql2';
 
-export interface CustomerRow {
+export interface CustomerRow extends RowDataPacket {
   id: number;
   account_number: string;
   name: string;
