@@ -1,8 +1,19 @@
 # ATM API
 
-A small REST API for a bank ATM, built with **TypeScript** (Node.js + Express) and **MySQL**. Customers register, then use a 4-digit PIN to check their balance, deposit, and withdraw.
+A REST API for a bank ATM built with **TypeScript**, **Express**, and **MySQL**. Customers register, then use a 4-digit PIN to check their balance, deposit money, and withdraw money.
 
-Built as the Aucrada intern technical test.
+---
+
+## Table of Contents
+
+- [Stack](#stack)
+- [Prerequisites](#prerequisites)
+- [Install & Run](#install--run)
+- [Testing](#testing)
+- [API Reference](#api-reference)
+- [Error Codes](#error-codes)
+- [Design Notes](#design-notes)
+- [Project Structure](#project-structure)
 
 ---
 
@@ -19,18 +30,16 @@ Built as the Aucrada intern technical test.
 
 ---
 
-This project uses **TypeScript on the server side** (Node + Express), which is the half of that stack that actually serves an API.
-A React client would sit on top and call these endpoints over HTTP; that UI is out of scope for a backend brief.
 
----
-
-## Install & run
-
-### Prerequisites
+## Prerequisites
 
 - **Node.js 20+**
 - **Docker Desktop** (for MySQL)
 - Git Bash / WSL / any Bash shell on Windows
+
+---
+
+## Install & Run
 
 ### 1. Start MySQL
 
@@ -38,41 +47,53 @@ From the repo root:
 
 ```bash
 docker compose up -d
-Starts MySQL 8 with:
 
+
+```
+This starts MySQL 8 with:
 container: atm-mysql
-
 database: atm
-
 user: root, password: root
-
 port 3306 exposed on localhost
 
-2. Load the schema
+### 2. Load the schema
 
-bash
+```bash
 docker exec -i atm-mysql mysql -uroot -proot atm < server/sql/schema.sql
 
+```
 This creates the customers table.
 
-3. Install dependencies
-bash:
+### 3. Install dependencies
+
+```bash
 cd server
 npm install
 
-4. Run the API
-bash:
+```
+
+### 4. Run the API
+
+```bash
 npm run dev
+
+```
 Expected output:
 
 text:
 API on http://localhost:3000
-Test the health endpoint:
 
-bash:
+
+# Test the health endpoint:
+
+```bash
 curl http://localhost:3000/health
 # → {"status":"ok"}
-Testing
+```
+
+# Testing
+
+```
 The suite uses Vitest + Supertest and hits the real API against the real MySQL instance. It covers every graded edge case:
 
 Registration + duplicate email (case-insensitive)
@@ -91,18 +112,24 @@ Insufficient funds (422, balance unchanged)
 
 Invalid amounts (negative, 3 decimals)
 
-MySQL must be running (docker ps shows atm-mysql).
+```
 
-bash:
+## MySQL must be running (docker ps shows atm-mysql).
+
+```bash
 cd server
 npm test
+
+```
 Expected:
 
-text
+text:
 ✓ tests/api.test.ts (12 tests)
 Test Files  1 passed (1)
      Tests  12 passed (12)
-API reference
+
+
+### API Reference
 All authenticated endpoints require the PIN in the X-PIN header.
 
 Method	Path	Headers	Body	Success
@@ -111,9 +138,12 @@ POST	/customers	Content-Type: application/json	{name, email, pin}	201 {account_n
 GET	/accounts/:acct/balance	X-PIN	—	200 {account_number, balance}
 POST	/accounts/:acct/deposit	X-PIN, Content-Type	{amount}	200 {account_number, balance}
 POST	/accounts/:acct/withdraw	X-PIN, Content-Type	{amount}	200 {account_number, balance}
+
+
 End-to-end example
-bash:
+
 # 1. Register
+```bash
 curl -X POST http://localhost:3000/customers \
   -H 'Content-Type: application/json' \
   -d '{"name":"Ann","email":"ann@mail.com","pin":"1234"}'
@@ -134,6 +164,7 @@ curl -X POST http://localhost:3000/accounts/9311183425/deposit \
   -H 'X-PIN: 1234' -H 'Content-Type: application/json' -d '{"amount":0.1}'
 curl -X POST http://localhost:3000/accounts/9311183425/deposit \
   -H 'X-PIN: 1234' -H 'Content-Type: application/json' -d '{"amount":0.2}'
+
 # → balance: "100.30" (not "100.29999999999")
 
 # 5. Withdraw R20
@@ -158,71 +189,125 @@ curl -X POST http://localhost:3000/accounts/9311183425/withdraw \
 curl http://localhost:3000/accounts/9311183425/balance -H 'X-PIN: 0000'  # 401
 curl http://localhost:3000/accounts/9311183425/balance -H 'X-PIN: 0000'  # 401
 curl http://localhost:3000/accounts/9311183425/balance -H 'X-PIN: 0000'  # 423
+
 # Correct PIN is now also rejected:
 curl http://localhost:3000/accounts/9311183425/balance -H 'X-PIN: 1234'  # 423
-Valid amounts
-JSON number
 
-> 0
+```
+# What "docker compose up -d" Does:
+This single command starts MySQL in a Docker container, in the background. Here's exactly what happens.
 
-at most 2 decimal places
+1. Reads docker-compose.yml
 
-withdrawals must also be a multiple of R10
+2. Pulls the image (first time only)
+Downloads mysql:8 from Docker Hub (~500 MB). Subsequent runs skip this — the image is cached.
 
-Error codes
-All errors share one shape:
+3. Creates a container
+Starts a container named atm-mysql from the mysql:8 image.
 
-json
-{ "error": { "code": "INVALID_PIN", "message": "Invalid PIN" } }
-HTTP	Code	When
-400	VALIDATION_ERROR	Bad JSON, missing/invalid field, invalid amount, non-R10 withdrawal
-401	INVALID_PIN	Wrong or missing PIN
-404	ACCOUNT_NOT_FOUND	Unknown account number
-409	DUPLICATE_EMAIL	Email already registered (case-insensitive)
-422	INSUFFICIENT_FUNDS	Withdrawal larger than the balance
-423	ACCOUNT_LOCKED	3rd wrong PIN, and every request after
-Check order
-exists → locked → PIN → amount. A locked account always returns 423 before any PIN comparison — even with the correct PIN.
+4. Sets environment variables
+MYSQL_ROOT_PASSWORD=root → MySQL's root password
 
-Design notes
-Money as integer cents. Balances are stored in MySQL as BIGINT (cents) and formatted with .toFixed(2) on output. This guarantees 0.1 + 0.2 = "0.30" exactly — no floating-point drift.
+MYSQL_DATABASE=atm → creates a database called atm automatically
 
-PINs are bcrypt-hashed (cost 10) and never returned in any response.
+5. Maps ports
+"3306:3306" means: host port 3306 → container port 3306
 
-Email uniqueness is case-insensitive. Emails are lowercased on input, and the column uses MySQL's utf8mb4_unicode_ci collation as a second guard.
+So localhost:3306 on your machine reaches MySQL inside the container.
 
-Lockout is permanent per the brief. Once locked = true, every request returns 423 — even with the correct PIN. There is no unlock endpoint in the spec.
+6. Creates a volume
+atm-mysql-data:/var/lib/mysql — MySQL's data directory is stored in a named Docker volume. Data persists across container restarts (unless you delete the volume).
 
-Failed requests never mutate the balance. All validation (PIN, R10 rule, insufficient funds) runs before any UPDATE is issued.
+7. Runs in background
+With -d, the terminal returns immediately. The container keeps running. Verify with:
 
-Parameterized SQL everywhere — every query uses ? placeholders, so there is no SQL injection surface.
+```bash
+docker ps
 
-10-digit account numbers are generated with a cryptographically random crypto.randomInt() and retried on the (astronomically rare) collision.
+```
+Output:
 
-Project structure
 text
-atm-api/
-├── docker-compose.yml              # MySQL 8 service
-├── README.md
-└── server/
-    ├── package.json
-    ├── tsconfig.json
-    ├── sql/
-    │   └── schema.sql              # customers table
-    ├── src/
-    │   ├── index.ts                # entrypoint: starts HTTP listener
-    │   ├── app.ts                  # Express app (exported for tests)
-    │   ├── db.ts                   # mysql2 connection pool
-    │   ├── errors.ts               # ApiError + code → HTTP status map
-    │   ├── validation.ts           # register + amount validators
-    │   ├── repositories/
-    │   │   └── customers.repo.ts   # all SQL lives here
-    │   ├── services/
-    │   │   └── accounts.service.ts # business rules (lockout, R10, precision)
-    │   ├── routes/
-    │   │   └── accounts.routes.ts  # HTTP handlers
-    │   └── middleware/
-    │       └── error.middleware.ts # central error handler
-    └── tests/
-        └── api.test.ts             # 12 edge-case tests
-The layering is deliberate: routes handle HTTP only, services hold business logic, repositories hold SQL. Each layer is independently testable.
+CONTAINER ID   IMAGE      STATUS         PORTS                    NAMES
+abc123...      mysql:8    Up 10 seconds  0.0.0.0:3306->3306/tcp   atm-mysql
+
+
+# Full Sequence
+
+# 1. Clone the repo
+```bash
+git clone https://github.com/nzuza-siyabonga-sanele/atm-api.git
+cd atm-api
+
+# 2. Start MySQL
+docker compose up -d
+
+# 3. Create the database table
+docker exec -i atm-mysql mysql -uroot -proot atm < server/sql/schema.sql
+
+# 4. Install dependencies
+cd server
+npm install
+
+# 5. Run tests (proves everything works)
+npm test
+
+# 6. Start the server (optional — for manual testing)
+npm run dev
+
+```
+What Each Command Does:
+
+Command	Purpose
+1	git clone + cd	Download the repo
+2	docker compose up -d	Start MySQL 8 in a container
+3	docker exec ... < schema.sql	Create the customers table
+4	npm install	Install Node dependencies
+5	npm test	Run 12 tests (should all pass)
+6	npm run dev	Start the API on localhost:3000 (for manual curl testing)
+
+
+## Expected Output at Each Step
+
+Step 2 — Docker
+text:
+[+] Running 2/2
+ ✔ Network atm-api_default       Created
+ ✔ Container atm-mysql           Started
+
+Step 3 — Schema
+text:
+(no output — success)
+Verify:
+
+```bash
+docker exec -it atm-mysql mysql -uroot -proot atm -e "DESCRIBE customers;"
+```
+Shows the customers table columns.
+
+Step 4 — npm install
+text:
+added 155 packages, and audited 156 packages in 30s
+found 0 vulnerabilities
+
+Step 5 — Tests
+text:
+✓ tests/api.test.ts (12 tests)
+Test Files  1 passed (1)
+     Tests  12 passed (12)
+
+
+Step 6 (npm run dev) is optional — only needed to manually test with curl.
+
+
+# Stop MySQL
+```bash
+docker compose down
+```  
+
+# To wipe data too:
+
+```bash
+docker compose down -v
+
+
