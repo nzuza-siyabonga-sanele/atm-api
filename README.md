@@ -83,6 +83,8 @@ Expected output:
 text:
 API on http://localhost:3000
 
+Use a different terminal for manual testing
+
 
 # Test the health endpoint:
 
